@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
+import '../services/api_client.dart';
+import '../services/auth_service.dart';
+import '../widgets/app_background.dart';
+import 'scan_detail_screen.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.api, required this.auth});
+
+  final ApiClient api;
+  final AuthService auth;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  List<Map<String, dynamic>> _scans = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await widget.api.getProfile();
+      final scans = await widget.api.listScans();
+      if (!mounted) return;
+      setState(() {
+        _scans = scans;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _openScan(Map<String, dynamic> summary) async {
+    final id = summary['id'] as String;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ScanDetailScreen(api: widget.api, scanId: id),
+      ),
+    );
+    _load();
+  }
+
+  Future<void> _logout() async {
+    await widget.auth.logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = widget.auth.subscription;
+    final planLabel = sub?['plan_label'] as String? ?? 'Unlimited';
+    final email = widget.auth.userEmail ?? '';
+    final w = MediaQuery.sizeOf(context).width;
+    final pad = AppSpacing.pageH(w);
+    final maxW = AppSpacing.contentWidth(w);
+
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(title: const Text('Profile')),
+      body: AppBackground(
+        child: SafeArea(
+          child: RefreshIndicator(
+            color: AppColors.cyan,
+            onRefresh: _load,
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: AppColors.cyan))
+                : ListView(
+                    padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
+                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxW),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              GlassCard(
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: const LinearGradient(
+                                          colors: AppColors.gradientTrust,
+                                        ),
+                                      ),
+                                      child: const Icon(Icons.person_rounded, color: Colors.white),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(email, style: outfit(16, FontWeight.w700)),
+                                          const SizedBox(height: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.mint.withValues(alpha: 0.15),
+                                              borderRadius: BorderRadius.circular(100),
+                                              border: Border.all(
+                                                color: AppColors.mint.withValues(alpha: 0.4),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.all_inclusive_rounded,
+                                                  size: 14,
+                                                  color: AppColors.mint,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  planLabel,
+                                                  style: dmSans(
+                                                    12,
+                                                    FontWeight.w600,
+                                                    color: AppColors.mint,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              const SectionLabel('Scan history'),
+                              if (_error != null) ...[
+                                const SizedBox(height: 12),
+                                Text(_error!, style: dmSans(13, FontWeight.w500, color: AppColors.damaged)),
+                              ],
+                              if (_scans.isEmpty && _error == null) ...[
+                                const SizedBox(height: 24),
+                                Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.history_rounded,
+                                        size: 48,
+                                        color: AppColors.muted.withValues(alpha: 0.5),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text('No scans yet', style: outfit(16, FontWeight.w600)),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Start a scan from the home screen',
+                                        style: dmSans(13, FontWeight.w400),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              ..._scans.map((s) => _ScanHistoryTile(
+                                    summary: s,
+                                    onTap: () => _openScan(s),
+                                  )),
+                              const SizedBox(height: 24),
+                              OutlinedButton.icon(
+                                onPressed: _logout,
+                                icon: const Icon(Icons.logout_rounded, size: 20),
+                                label: const Text('Sign out'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.damaged,
+                                  side: BorderSide(color: AppColors.damaged.withValues(alpha: 0.5)),
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanHistoryTile extends StatelessWidget {
+  const _ScanHistoryTile({required this.summary, required this.onTap});
+
+  final Map<String, dynamic> summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = summary['brand'] as String? ?? '';
+    final model = summary['phone_model'] as String? ?? '';
+    final status = summary['status'] as String? ?? '';
+    final grade = summary['overall_grade'] as String?;
+    final photoCount = summary['photo_count'] as int? ?? 0;
+    final created = summary['created_at'] as String? ?? '';
+    final date = created.length >= 10 ? created.substring(0, 10) : created;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: GlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.indigo.withValues(alpha: 0.2),
+                  ),
+                  child: Icon(
+                    grade != null ? Icons.verified_rounded : Icons.photo_camera_outlined,
+                    color: grade != null ? gradeColor(grade) : AppColors.muted,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$brand $model', style: outfit(15, FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$date · $photoCount photos · $status',
+                        style: dmSans(12, FontWeight.w400, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (grade != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: gradeColor(grade).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: Text(
+                      grade.toUpperCase(),
+                      style: dmSans(11, FontWeight.w700, color: gradeColor(grade)),
+                    ),
+                  )
+                else
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

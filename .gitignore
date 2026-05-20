@@ -1,0 +1,126 @@
+# --- Environment & secrets ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# --- Python ---
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+.eggs/
+dist/
+build/
+pip-wheel-metadata/
+*.manifest
+*.spec
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# --- Django ---
+backend/db.sqlite3
+backend/db.sqlite3-journal
+backend/media/
+backend/staticfiles/
+local_settings.py
+
+# --- ML model artifacts (large binaries; set ML_MODEL_DIR in .env) ---
+*.keras
+*.pt
+*.pth
+*.h5
+*.onnx
+*.pkl
+*.joblib
+*.safetensors
+*.bin
+*.weights
+
+# --- Flutter / Dart (mobile/) ---
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/.pub-cache/
+mobile/.pub/
+mobile/build/
+mobile/**/doc/api/
+mobile/**/ios/Flutter/.last_build_id
+mobile/**/ios/Pods/
+mobile/**/ios/.symlinks/
+mobile/**/ios/Flutter/Flutter.framework
+mobile/**/ios/Flutter/Flutter.podspec
+mobile/**/ios/ServiceDefinitions.json
+mobile/**/ios/Runner/GeneratedPluginRegistrant.*
+mobile/**/macos/Flutter/ephemeral/
+mobile/**/windows/flutter/ephemeral/
+mobile/**/linux/flutter/ephemeral/
+mobile/**/android/.gradle/
+mobile/**/android/captures/
+mobile/**/android/local.properties
+mobile/**/android/**/GeneratedPluginRegistrant.java
+mobile/**/android/key.properties
+mobile/**/*.jks
+mobile/**/*.keystore
+mobile/app.*.symbols
+mobile/app.*.map.json
+mobile/coverage/
+
+# --- Docker (local volumes / overrides) ---
+docker-compose.override.yml
+.docker/
+
+# --- IDE & editors ---
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# --- OS ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# --- Logs & temp ---
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+*.cache
+
+# --- Cursor (local agent state) ---
+.cursor/

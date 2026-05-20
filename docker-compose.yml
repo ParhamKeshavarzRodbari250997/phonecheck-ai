@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: phonecheck
+      POSTGRES_USER: phonecheck
+      POSTGRES_PASSWORD: phonecheck
+    ports:
+      # High port avoids conflict with local PostgreSQL (often on 5432 and 5433)
+      - "15432:5432"
+    volumes:
+      - phonecheck_pg:/var/lib/postgresql/data
+
+volumes:
+  phonecheck_pg:
