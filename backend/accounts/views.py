@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -5,7 +6,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from subscriptions.models import Subscription
+from scans.models import Scan
 
 from .serializers import EmailTokenObtainPairSerializer, RegisterSerializer, UserSerializer
 
@@ -61,3 +62,33 @@ class ProfileView(APIView):
                 },
             }
         )
+
+
+class DeleteAccountView(APIView):
+    """Permanently delete the authenticated user and associated scan data."""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request):
+        password = request.data.get("password", "")
+        if not password:
+            return Response(
+                {"detail": "Password is required to delete your account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = request.user
+        if not user.check_password(password):
+            return Response(
+                {"detail": "Incorrect password."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            scans = Scan.objects.filter(user=user).prefetch_related("photos")
+            for scan in scans:
+                for photo in scan.photos.all():
+                    if photo.image:
+                        photo.image.delete(save=False)
+            user.delete()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)

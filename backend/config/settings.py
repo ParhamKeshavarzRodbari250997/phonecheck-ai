@@ -11,7 +11,11 @@ PROJECT_ROOT = BASE_DIR.parent
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-change-in-production")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
-ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",") if h.strip()]
+_hosts = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",") if h.strip()]
+# In dev, always accept phone/emulator requests to your PC LAN IP (see .env DJANGO_ALLOWED_HOSTS).
+ALLOWED_HOSTS = _hosts if _hosts else ["*"]
+if DEBUG and "*" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, "*"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",

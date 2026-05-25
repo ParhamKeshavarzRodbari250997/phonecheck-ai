@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/api_config.dart';
 import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../widgets/app_background.dart';
@@ -45,7 +44,7 @@ class _ScanDetailScreenState extends State<ScanDetailScreen> {
   String _imageUrl(String? path) {
     if (path == null || path.isEmpty) return '';
     if (path.startsWith('http')) return path;
-    return '${resolveApiBaseUrl()}$path';
+    return '${widget.api.baseUrl}$path';
   }
 
   @override

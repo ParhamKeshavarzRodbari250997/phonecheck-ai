@@ -1,14 +1,13 @@
 import 'package:dio/dio.dart';
 
-import '../core/api_config.dart';
 import 'auth_service.dart';
 
 class ApiClient {
-  ApiClient({String? baseUrl, required AuthService auth})
+  ApiClient({required String baseUrl, required AuthService auth})
       : _auth = auth,
         _dio = Dio(
           BaseOptions(
-            baseUrl: baseUrl ?? resolveApiBaseUrl(),
+            baseUrl: baseUrl,
             connectTimeout: const Duration(seconds: 30),
             receiveTimeout: const Duration(minutes: 3),
             headers: {'Accept': 'application/json'},
@@ -45,6 +44,7 @@ class ApiClient {
 
   final Dio _dio;
   final AuthService _auth;
+  String get baseUrl => _dio.options.baseUrl;
   bool _refreshInFlight = false;
   Future<void>? _refreshFuture;
 
@@ -130,6 +130,18 @@ class ApiClient {
     if (code == 401) return 'Session expired. Please sign in again.';
     if (code == 403) return 'Your subscription does not allow this action.';
 
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout) {
+      return 'Server timed out. Check that Django is running and the phone is on the same Wi‑Fi as your PC.';
+    }
+    if (e.type == DioExceptionType.connectionError) {
+      return 'Cannot reach the server at $baseUrl. Use your PC Wi‑Fi IP (not 127.0.0.1), same Wi‑Fi as the phone, and run: python manage.py runserver 0.0.0.0:9000';
+    }
+    if (code == 400 && data is String && data.contains('DisallowedHost')) {
+      return 'Server rejected this device. Add your PC IP to DJANGO_ALLOWED_HOSTS in .env and restart Django.';
+    }
+
     if (data is Map) {
       final detail = data['detail'];
       if (detail is String) return detail;
@@ -145,12 +157,18 @@ class ApiClient {
 
   /// Call on app start when access token may be expired but refresh token is valid.
   Future<bool> restoreSession() async {
+    final fast = Options(
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 5),
+      sendTimeout: const Duration(seconds: 5),
+    );
+
     if (!_auth.isLoggedIn && (_auth.refreshToken == null || _auth.refreshToken!.isEmpty)) {
       return false;
     }
     if (_auth.isLoggedIn) {
       try {
-        await getProfile();
+        await _dio.get('/api/auth/me/', options: fast);
         return true;
       } on DioException catch (e) {
         if (e.response?.statusCode != 401) rethrow;
@@ -162,7 +180,7 @@ class ApiClient {
     }
     try {
       await _refreshAccessToken();
-      await getProfile();
+      await _dio.get('/api/auth/me/', options: fast);
       return true;
     } catch (_) {
       await _auth.logout();
@@ -273,13 +291,47 @@ class ApiClient {
       'step_key': stepKey,
       'image': await MultipartFile.fromFile(filePath, filename: '$stepKey.jpg'),
     });
-    await _dio.post('/api/scans/$scanId/photos/', data: form);
+    try {
+      await _dio.post('/api/scans/$scanId/photos/', data: form);
+    } on DioException catch (e) {
+      throw Exception(_messageFromDio(e));
+    }
+  }
+
+  Future<Map<String, dynamic>> validateFrame({
+    required String scanId,
+    required String stepKey,
+    required String filePath,
+  }) async {
+    final form = FormData.fromMap({
+      'step_key': stepKey,
+      'image': await MultipartFile.fromFile(filePath, filename: 'frame.jpg'),
+    });
+    try {
+      final r = await _dio.post(
+        '/api/scans/$scanId/validate-frame/',
+        data: form,
+        options: Options(receiveTimeout: const Duration(seconds: 15)),
+      );
+      return Map<String, dynamic>.from(r.data as Map);
+    } on DioException catch (e) {
+      throw Exception(_messageFromDio(e));
+    }
   }
 
   Future<Map<String, dynamic>> analyzeScan(String scanId) async {
     try {
       final r = await _dio.post('/api/scans/$scanId/analyze/');
       return Map<String, dynamic>.from(r.data as Map);
+    } on DioException catch (e) {
+      throw Exception(_messageFromDio(e));
+    }
+  }
+
+  Future<void> deleteAccount({required String password}) async {
+    try {
+      await _dio.delete('/api/auth/me/delete/', data: {'password': password});
+      await _auth.logout();
     } on DioException catch (e) {
       throw Exception(_messageFromDio(e));
     }

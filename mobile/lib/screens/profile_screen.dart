@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../core/legal_config.dart';
 import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_background.dart';
+import '../screens/legal_screen.dart';
 import 'scan_detail_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -61,6 +64,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _logout() async {
     await widget.auth.logout();
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  void _openLegal(LegalDocument doc) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => LegalScreen(document: doc)),
+    );
+  }
+
+  Future<void> _deleteAccount() async {
+    final passwordController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('Delete account?', style: outfit(18, FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'This permanently deletes your account, scan history, and uploaded photos. '
+              'This cannot be undone.',
+              style: dmSans(14, FontWeight.w400),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                hintText: 'Enter your password to confirm',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.damaged),
+            child: const Text('Delete permanently'),
+          ),
+        ],
+      ),
+    );
+    final password = passwordController.text;
+    passwordController.dispose();
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await widget.api.deleteAccount(password: password);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your account has been deleted.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   @override
@@ -181,11 +250,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     summary: s,
                                     onTap: () => _openScan(s),
                                   )),
+                              const SizedBox(height: 28),
+                              const SectionLabel('Legal & privacy'),
+                              const SizedBox(height: 8),
+                              _LegalTile(
+                                icon: Icons.privacy_tip_outlined,
+                                label: 'Privacy Policy',
+                                onTap: () => _openLegal(LegalDocument.privacy),
+                              ),
+                              _LegalTile(
+                                icon: Icons.description_outlined,
+                                label: 'Terms of Service',
+                                onTap: () => _openLegal(LegalDocument.terms),
+                              ),
+                              _LegalTile(
+                                icon: Icons.delete_forever_outlined,
+                                label: 'Account deletion (web)',
+                                onTap: () => _openUrl(LegalConfig.accountDeletionUrl),
+                              ),
                               const SizedBox(height: 24),
                               OutlinedButton.icon(
                                 onPressed: _logout,
                                 icon: const Icon(Icons.logout_rounded, size: 20),
                                 label: const Text('Sign out'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.muted,
+                                  side: BorderSide(color: AppColors.border),
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: _deleteAccount,
+                                icon: const Icon(Icons.person_remove_rounded, size: 20),
+                                label: const Text('Delete account'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.damaged,
                                   side: BorderSide(color: AppColors.damaged.withValues(alpha: 0.5)),
@@ -201,6 +302,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
                   ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LegalTile extends StatelessWidget {
+  const _LegalTile({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: AppColors.muted),
+                const SizedBox(width: 14),
+                Expanded(child: Text(label, style: outfit(15, FontWeight.w500))),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              ],
+            ),
           ),
         ),
       ),

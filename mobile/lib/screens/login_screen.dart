@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_background.dart';
+import '../widgets/legal_footer.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -36,9 +37,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = true);
     try {
       await widget.api.login(email: _email.text, password: _password.text);
+      await widget.api.getProfile();
       if (!mounted) return;
       widget.onLoggedIn();
-      widget.api.getProfile().ignore();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -71,6 +72,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(
                         'Sign in to save scans and view your history',
                         style: dmSans(15, FontWeight.w400),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Server: ${widget.api.baseUrl}',
+                        style: dmSans(11, FontWeight.w500, color: AppColors.muted),
                       ),
                       const SizedBox(height: 32),
                       GlassCard(
@@ -134,6 +140,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: outfit(15, FontWeight.w600, color: AppColors.accent),
                         ),
                       ),
+                      const SizedBox(height: 20),
+                      const LegalFooter(),
                     ],
                   ),
                 ),

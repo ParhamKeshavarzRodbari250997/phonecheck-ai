@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../widgets/app_background.dart';
+import '../widgets/legal_footer.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key, required this.api, required this.auth, required this.onSignedUp});
@@ -127,6 +128,8 @@ class _SignupScreenState extends State<SignupScreen> {
                         loading: _busy,
                         onPressed: _busy ? null : _submit,
                       ),
+                      const SizedBox(height: 20),
+                      const LegalFooter(),
                     ],
                   ),
                 ),

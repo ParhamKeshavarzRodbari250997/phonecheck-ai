@@ -4,8 +4,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ml.loader import models_ready
+from ml.loader import get_view_gate_model, models_ready
 from ml.steps import SCAN_MODES
+from ml.view_gate import validate_view
 
 from .models import Scan, ScanPhoto
 from .permissions import HasSubscriptionAccess
@@ -91,6 +92,22 @@ class ScanPhotoUploadView(APIView):
         if step_key not in allowed:
             return Response({"detail": f"Invalid step_key for mode {scan.mode}"}, status=400)
 
+        step = next(s for s in SCAN_MODES[scan.mode]["steps"] if s["key"] == step_key)
+        if get_view_gate_model() is not None:
+            from PIL import Image
+
+            uploaded_img = Image.open(image)
+            gate = validate_view(uploaded_img, step["guide"])
+            if not gate["ok"]:
+                return Response(
+                    {
+                        "detail": gate["message"],
+                        "gate": gate,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            image.seek(0)
+
         photo, _ = ScanPhoto.objects.update_or_create(
             scan=scan, step_key=step_key, defaults={"image": image}
         )
@@ -125,3 +142,41 @@ class ScanAnalyzeView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response(scan_to_dict(scan))
+
+
+class ScanValidateFrameView(APIView):
+    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, scan_id):
+        try:
+            scan = Scan.objects.get(pk=scan_id, user=request.user)
+        except Scan.DoesNotExist:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if scan.status == Scan.Status.COMPLETE:
+            return Response({"detail": "Scan already analyzed"}, status=status.HTTP_400_BAD_REQUEST)
+
+        step_key = request.data.get("step_key")
+        image = request.FILES.get("image")
+        if not step_key or not image:
+            return Response(
+                {"detail": "step_key and image are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        allowed = {s["key"] for s in SCAN_MODES[scan.mode]["steps"]}
+        if step_key not in allowed:
+            return Response({"detail": f"Invalid step_key for mode {scan.mode}"}, status=400)
+
+        if get_view_gate_model() is None:
+            return Response(
+                {"detail": "View gate model is not loaded on the server."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        step = next(s for s in SCAN_MODES[scan.mode]["steps"] if s["key"] == step_key)
+        from PIL import Image
+
+        gate = validate_view(Image.open(image), step["guide"])
+        return Response(gate)

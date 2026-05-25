@@ -13,6 +13,7 @@ _back_model = None
 _edge_model = None
 _yolo_model = None
 _yolo_tried = False
+_view_gate_model = None
 
 
 def get_phone_model(side: str):
@@ -47,10 +48,20 @@ def get_yolo_model():
     return _yolo_model
 
 
+def get_view_gate_model():
+    global _view_gate_model
+    if _view_gate_model is None:
+        path = ML_ROOT / "view_gate_v2.keras"
+        if path.exists():
+            _view_gate_model = tf.keras.models.load_model(path)
+    return _view_gate_model
+
+
 def models_ready() -> dict:
     return {
         "front": get_phone_model("front") is not None,
         "back": get_phone_model("back") is not None,
         "edge": get_edge_model() is not None,
         "yolo": get_yolo_model() is not None,
+        "view_gate": get_view_gate_model() is not None,
     }

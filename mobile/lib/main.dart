@@ -53,8 +53,13 @@ class _PhoneCheckAppState extends State<PhoneCheckApp> {
 
   Future<void> _bootstrap() async {
     await _auth.init();
-    final api = ApiClient(baseUrl: resolveApiBaseUrl(), auth: _auth);
-    await api.restoreSession();
+    final baseUrl = await resolveApiBaseUrl();
+    final api = ApiClient(baseUrl: baseUrl, auth: _auth);
+    try {
+      await api.restoreSession();
+    } catch (_) {
+      await _auth.logout();
+    }
     if (!mounted) return;
     setState(() {
       _api = api;

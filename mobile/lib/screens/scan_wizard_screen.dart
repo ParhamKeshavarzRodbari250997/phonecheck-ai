@@ -1,11 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../widgets/app_background.dart';
+import '../widgets/camera_consent.dart';
+import 'live_capture_screen.dart';
 import 'results_screen.dart';
 
 class ScanWizardScreen extends StatefulWidget {
@@ -20,7 +21,6 @@ class ScanWizardScreen extends StatefulWidget {
 
 class _ScanWizardScreenState extends State<ScanWizardScreen> {
   late List<Map<String, dynamic>> _steps;
-  final _picker = ImagePicker();
   final _localPaths = <String, String>{};
   int _index = 0;
   bool _busy = false;
@@ -34,18 +34,30 @@ class _ScanWizardScreenState extends State<ScanWizardScreen> {
   Map<String, dynamic> get _step => _steps[_index];
   double get _progress => (_index + 1) / _steps.length;
 
-  Future<void> _pickImage(ImageSource source) async {
-    final file = await _picker.pickImage(source: source, imageQuality: 88);
-    if (file == null) return;
+  Future<void> _openCamera() async {
+    final allowed = await ensureCameraConsent(context);
+    if (!allowed || !mounted) return;
+
+    final path = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => LiveCaptureScreen(
+          api: widget.api,
+          scanId: widget.scan['id'] as String,
+          step: _step,
+        ),
+      ),
+    );
+    if (path == null) return;
+
     setState(() => _busy = true);
     try {
       await widget.api.uploadPhoto(
         scanId: widget.scan['id'] as String,
         stepKey: _step['key'] as String,
-        filePath: file.path,
+        filePath: path,
       );
       setState(() {
-        _localPaths[_step['key'] as String] = file.path;
+        _localPaths[_step['key'] as String] = path;
         _busy = false;
       });
     } catch (e) {
@@ -56,42 +68,6 @@ class _ScanWizardScreenState extends State<ScanWizardScreen> {
         );
       }
     }
-  }
-
-  void _showImageSourceSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surfaceHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.camera_alt_rounded, color: AppColors.cyan),
-                title: Text('Take photo', style: outfit(16, FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickImage(ImageSource.camera);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_rounded, color: AppColors.indigo),
-                title: Text('Upload from gallery', style: outfit(16, FontWeight.w600)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickImage(ImageSource.gallery);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _analyze() async {
@@ -173,6 +149,33 @@ class _ScanWizardScreenState extends State<ScanWizardScreen> {
                               _step['detail'] as String,
                               style: dmSans(13, FontWeight.w400, color: AppColors.muted),
                             ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface.withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    hasPhoto ? Icons.check_circle_rounded : Icons.center_focus_strong_rounded,
+                                    color: hasPhoto ? AppColors.mint : AppColors.cyan,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      hasPhoto
+                                          ? 'Photo captured with position check'
+                                          : 'Camera turns green when the phone is held correctly',
+                                      style: dmSans(13, FontWeight.w500),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             const SizedBox(height: 20),
                             _PhotoFrame(
                               path: hasPhoto ? _localPaths[key] : null,
@@ -191,9 +194,9 @@ class _ScanWizardScreenState extends State<ScanWizardScreen> {
                       )
                     else ...[
                       GradientButton(
-                        label: hasPhoto ? 'Replace photo' : 'Add photo',
-                        icon: Icons.add_a_photo_rounded,
-                        onPressed: _showImageSourceSheet,
+                        label: hasPhoto ? 'Retake photo' : 'Open camera',
+                        icon: Icons.camera_alt_rounded,
+                        onPressed: _openCamera,
                       ),
                       const SizedBox(height: 10),
                       if (allDone)
@@ -307,13 +310,13 @@ class _PhotoFrame extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: hasFile ? AppColors.indigo.withValues(alpha: 0.5) : AppColors.border,
+            color: hasFile ? AppColors.mint.withValues(alpha: 0.6) : AppColors.border,
             width: hasFile ? 2 : 1,
           ),
           boxShadow: hasFile
               ? [
                   BoxShadow(
-                    color: AppColors.indigo.withValues(alpha: 0.2),
+                    color: AppColors.mint.withValues(alpha: 0.2),
                     blurRadius: 24,
                     offset: const Offset(0, 12),
                   ),
@@ -340,7 +343,7 @@ class _PhotoFrame extends StatelessWidget {
                         children: [
                           const Icon(Icons.check_circle, color: AppColors.mint, size: 16),
                           const SizedBox(width: 6),
-                          Text('Added', style: dmSans(11, FontWeight.w600, color: Colors.white)),
+                          Text('Verified', style: dmSans(11, FontWeight.w600, color: Colors.white)),
                         ],
                       ),
                     ),
@@ -362,9 +365,9 @@ class _PhotoFrame extends StatelessWidget {
                       child: const Icon(Icons.camera_alt_rounded, size: 40, color: AppColors.cyan),
                     ),
                     const SizedBox(height: 16),
-                    Text('Frame your shot', style: outfit(16, FontWeight.w600)),
+                    Text('Live position check', style: outfit(16, FontWeight.w600)),
                     const SizedBox(height: 4),
-                    Text('Good lighting helps the AI', style: dmSans(13, FontWeight.w400)),
+                    Text('Border turns green when aligned', style: dmSans(13, FontWeight.w400)),
                   ],
                 ),
               ),

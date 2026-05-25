@@ -7,6 +7,7 @@ from .views import (
     ScanListCreateView,
     ScanModesView,
     ScanPhotoUploadView,
+    ScanValidateFrameView,
 )
 
 urlpatterns = [
@@ -15,5 +16,6 @@ urlpatterns = [
     path("scans/", ScanListCreateView.as_view()),
     path("scans/<uuid:scan_id>/", ScanDetailView.as_view()),
     path("scans/<uuid:scan_id>/photos/", ScanPhotoUploadView.as_view()),
+    path("scans/<uuid:scan_id>/validate-frame/", ScanValidateFrameView.as_view()),
     path("scans/<uuid:scan_id>/analyze/", ScanAnalyzeView.as_view()),
 ]
