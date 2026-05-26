@@ -74,10 +74,10 @@ def grade_to_dict(cls: str, conf: float, probs: dict) -> dict:
 
 def run_scan_analysis(photos: dict, brand: str, model_name: str) -> dict:
     """photos: step_key -> PIL Image"""
+    yolo = get_yolo_model()
     front_model = get_phone_model("front")
     back_model = get_phone_model("back")
     edge_model = get_edge_model()
-    yolo = get_yolo_model()
 
     front_keys = [k for k in ("cf1", "cf2") if k in photos]
     back_keys = [k for k in ("cb1", "cb2") if k in photos]

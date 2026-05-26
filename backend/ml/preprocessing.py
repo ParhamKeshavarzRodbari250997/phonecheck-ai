@@ -78,9 +78,16 @@ def split_into_tiles_pil(pil_image: Image.Image, num_tiles: int = 3, overlap: fl
     return tiles
 
 
+def yolo_weights_available() -> bool:
+    from .constants import ML_ROOT
+
+    return any((ML_ROOT / name).exists() for name in ("best_yolo_v22.pt", "best.pt"))
+
+
 def load_yolo_model():
     from .constants import ML_ROOT
 
+    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     for name in ("best_yolo_v22.pt", "best.pt"):
         yolo_path = ML_ROOT / name
         if not yolo_path.exists():
@@ -88,13 +95,14 @@ def load_yolo_model():
         try:
             import torch
 
-            torch.cuda.is_available = lambda: False
-            backup = os.environ.get("CUDA_VISIBLE_DEVICES", "")
-            os.environ["CUDA_VISIBLE_DEVICES"] = ""
+            if hasattr(torch, "set_default_device"):
+                try:
+                    torch.set_default_device("cpu")
+                except Exception:
+                    pass
             from ultralytics import YOLO
 
             model = YOLO(str(yolo_path))
-            os.environ["CUDA_VISIBLE_DEVICES"] = backup
             return model
         except Exception as exc:
             print(f"YOLO load failed ({name}): {exc}")
