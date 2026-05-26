@@ -1,10 +1,12 @@
+import 'legal_config.dart';
+
 /// In-app legal text (mirrors docs/legal/*.html). Shown when offline or from Legal screen.
 class LegalContent {
   LegalContent._();
 
-  static const privacyPolicy = '''
+  static String get privacyPolicy => '''
 Privacy Policy — PhoneCheck AI
-Effective: May 24, 2026
+Effective: ${LegalConfig.effectiveDate}
 
 This policy describes how PhoneCheck AI collects, uses, and protects your information when you use our smartphone condition scanning app.
 
@@ -36,7 +38,7 @@ Retention & deletion
 Data is kept while your account is active. Delete your account in Profile → Delete account, or see our account deletion page. We remove associated scans and photos from active systems within a reasonable period.
 
 Your rights
-You may request access, correction, or deletion by contacting privacy@phonecheck.app. Rights vary by region (e.g. GDPR, CCPA).
+You may request access, correction, or deletion by contacting ${LegalConfig.privacyEmail}. Rights vary by region (e.g. GDPR, CCPA).
 
 Security
 We use HTTPS in production, hashed passwords, and access controls. No system is perfectly secure.
@@ -45,12 +47,12 @@ Children
 The app is not directed to users under 13.
 
 Contact
-PhoneCheck AI — privacy@phonecheck.app
+PhoneCheck AI — ${LegalConfig.privacyEmail}
 ''';
 
-  static const termsOfService = '''
+  static String get termsOfService => '''
 Terms of Service — PhoneCheck AI
-Effective: May 24, 2026
+Effective: ${LegalConfig.effectiveDate}
 
 By using PhoneCheck AI you agree to these Terms and our Privacy Policy.
 
@@ -85,6 +87,6 @@ Changes
 We may update these Terms; continued use after notice may constitute acceptance where permitted.
 
 Contact
-support@phonecheck.app · privacy@phonecheck.app
+${LegalConfig.supportEmail} · ${LegalConfig.privacyEmail}
 ''';
 }

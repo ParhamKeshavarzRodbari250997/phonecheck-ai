@@ -6,20 +6,22 @@ Use this guide when publishing **PhoneCheck AI** (`com.phonecheck.phonecheck_app
 
 Play Console needs **public HTTPS URLs** (not PDF, not geofenced, not editable Google Docs).
 
-1. Enable [GitHub Pages](https://pages.github.com/) for this repo (branch `main`, folder `/docs` or `/docs/legal`).
-2. After deploy, your URLs will look like:
-   - `https://<username>.github.io/<repo>/legal/privacy-policy.html`
-   - `https://<username>.github.io/<repo>/legal/terms-of-service.html`
-   - `https://<username>.github.io/<repo>/legal/account-deletion.html`
-3. Update `mobile/lib/core/legal_config.dart` (or build with `--dart-define`):
+1. Push `main` to GitHub. Workflow `.github/workflows/pages.yml` deploys the `docs/` folder.
+2. **Settings → Pages → Build and deployment:** Source = **GitHub Actions**.
+3. Live URLs (defaults in `mobile/lib/core/legal_config.dart`):
+   - https://parhamkeshavarzrodbari250997.github.io/phonecheck-ai/legal/privacy-policy.html
+   - https://parhamkeshavarzrodbari250997.github.io/phonecheck-ai/legal/terms-of-service.html
+   - https://parhamkeshavarzrodbari250997.github.io/phonecheck-ai/legal/account-deletion.html
+4. Contact emails: `h.aflaki.manjili@gmail.com` (privacy & support) in `legal_config.dart` and `docs/legal/*.html`.
+5. Release build (see also `mobile/RELEASE_BUILD.md`):
    ```bash
-   flutter build appbundle \
-     --dart-define=LEGAL_PRIVACY_URL=https://YOUR_DOMAIN/legal/privacy-policy.html \
-     --dart-define=LEGAL_TERMS_URL=https://YOUR_DOMAIN/legal/terms-of-service.html \
-     --dart-define=LEGAL_DELETION_URL=https://YOUR_DOMAIN/legal/account-deletion.html \
-     --dart-define=API_BASE_URL=https://api.yourproductiondomain.com
+   cd mobile && flutter pub get
+   flutter build appbundle --release \
+     --dart-define=API_BASE_URL=https://api.yourproductiondomain.com \
+     --dart-define=LEGAL_PRIVACY_URL=https://parhamkeshavarzrodbari250997.github.io/phonecheck-ai/legal/privacy-policy.html \
+     --dart-define=LEGAL_TERMS_URL=https://parhamkeshavarzrodbari250997.github.io/phonecheck-ai/legal/terms-of-service.html \
+     --dart-define=LEGAL_DELETION_URL=https://parhamkeshavarzrodbari250997.github.io/phonecheck-ai/legal/account-deletion.html
    ```
-4. Replace placeholder emails in `docs/legal/*.html` and `legal_config.dart` with your real support addresses.
 
 ## 2. Play Console → App content
 
@@ -90,14 +92,14 @@ No SMS, call log, location, or storage permissions.
 
 Before release:
 
-1. **Signing:** Configure release keystore in `mobile/android/app/build.gradle.kts` (replace debug signing).
-2. **API URL:** Set `API_BASE_URL` to your production HTTPS backend.
-3. **Cleartext:** Set `android:usesCleartextTraffic="false"` in release manifest or remove for production.
-4. **Remove dev LAN instructions** from user-facing error strings if desired.
+1. **Signing:** Copy `mobile/android/key.properties.example` → `key.properties`, create `upload-keystore.jks` (see `mobile/RELEASE_BUILD.md`). `build.gradle.kts` uses release signing when `key.properties` exists.
+2. **API URL:** `--dart-define=API_BASE_URL=https://api.yourproductiondomain.com` (HTTPS required for Play; release builds block cleartext HTTP).
+3. **Cleartext:** `mobile/android/app/src/release/AndroidManifest.xml` sets `usesCleartextTraffic="false"`.
+4. **Django:** Set `DJANGO_ALLOWED_HOSTS`, CORS, and TLS on the VPS before shipping the app.
 
 ## 7. Reviewer test account
 
-Create a dedicated account, e.g. `play.review@yourdomain.com`, and add credentials under **App content → App access**.
+Create a dedicated account (e.g. `play.review@gmail.com` or `play.review@yourdomain.com`) with an active subscription if required, and add credentials under **App content → App access**.
 
 ## 8. In-app compliance (already implemented)
 
