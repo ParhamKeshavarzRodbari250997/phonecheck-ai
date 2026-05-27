@@ -5,15 +5,24 @@ import '../core/legal_config.dart';
 import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/billing_service.dart';
 import '../widgets/app_background.dart';
 import '../screens/legal_screen.dart';
 import 'scan_detail_screen.dart';
 
+String _profileScanWord(int n) => n == 1 ? 'scan' : 'scans';
+
+String _profileShortIso(String iso) {
+  if (iso.length >= 10) return iso.substring(0, 10);
+  return iso;
+}
+
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.api, required this.auth});
+  const ProfileScreen({super.key, required this.api, required this.auth, required this.billing});
 
   final ApiClient api;
   final AuthService auth;
+  final BillingService billing;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -23,6 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Map<String, dynamic>> _scans = [];
   bool _loading = true;
   String? _error;
+  bool _subscribing = false;
 
   @override
   void initState() {
@@ -132,10 +142,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _subscribeMonthly() async {
+    if (_subscribing) return;
+    if (!BillingService.supportedOnPlatform) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Use the Android app with Google Play to subscribe.')),
+      );
+      return;
+    }
+    setState(() => _subscribing = true);
+    try {
+      await widget.billing.buyMonthlySubscription();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _subscribing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sub = widget.auth.subscription;
-    final planLabel = sub?['plan_label'] as String? ?? 'Unlimited';
+    final planLabel = sub?['plan_label'] as String? ?? 'Free';
+    final planId = sub?['plan'] as String? ?? 'free';
+    final remaining = sub?['free_scans_remaining'];
+    final canStart = sub?['can_start_new_scan'] as bool? ?? true;
+    final expiresAt = sub?['subscription_expires_at'] as String?;
+    final freeLeft = remaining is num ? remaining.round() : null;
     final email = widget.auth.userEmail ?? '';
     final w = MediaQuery.sizeOf(context).width;
     final pad = AppSpacing.pageH(w);
@@ -196,8 +232,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                const Icon(
-                                                  Icons.all_inclusive_rounded,
+                                                Icon(
+                                                  planId == 'monthly'
+                                                      ? Icons.workspace_premium_outlined
+                                                      : planId == 'unlimited'
+                                                          ? Icons.all_inclusive_rounded
+                                                          : Icons.redeem_outlined,
                                                   size: 14,
                                                   color: AppColors.mint,
                                                 ),
@@ -216,6 +256,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         ],
                                       ),
                                     ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              GlassCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SectionLabel('Scan access'),
+                                    const SizedBox(height: 8),
+                                    if (freeLeft != null)
+                                      Text(
+                                        '$freeLeft free ${_profileScanWord(freeLeft)} remaining',
+                                        style: dmSans(14, FontWeight.w500),
+                                      ),
+                                    if (planId == 'monthly' &&
+                                        expiresAt != null &&
+                                        expiresAt.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          'Paid plan active · renew by ${_profileShortIso(expiresAt)}',
+                                          style:
+                                              dmSans(13, FontWeight.w400, color: AppColors.textSoft),
+                                        ),
+                                      ),
+                                    if (!canStart && BillingService.supportedOnPlatform) ...[
+                                      const SizedBox(height: 14),
+                                      FilledButton.icon(
+                                        onPressed: _subscribing ? null : _subscribeMonthly,
+                                        icon: _subscribing
+                                            ? const SizedBox(
+                                                height: 18,
+                                                width: 18,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : const Icon(Icons.shopping_cart_outlined),
+                                        label: Text(_subscribing ? 'Opening Play…' : 'Subscribe'),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

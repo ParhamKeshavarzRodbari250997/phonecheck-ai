@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/billing_service.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 
@@ -18,12 +19,27 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  late final BillingService _billing;
+
+  @override
+  void initState() {
+    super.initState();
+    _billing = BillingService(widget.api);
+    _billing.startListening();
+    _billing.restoreAndSync();
+  }
+
+  @override
+  void dispose() {
+    _billing.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final screens = [
-      HomeScreen(api: widget.api, auth: widget.auth),
-      ProfileScreen(api: widget.api, auth: widget.auth),
+      HomeScreen(api: widget.api, auth: widget.auth, billing: _billing),
+      ProfileScreen(api: widget.api, auth: widget.auth, billing: _billing),
     ];
 
     return Scaffold(

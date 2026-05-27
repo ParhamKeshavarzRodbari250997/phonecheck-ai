@@ -9,7 +9,7 @@ from ml.steps import SCAN_MODES
 from ml.view_gate import validate_view
 
 from .models import Scan, ScanPhoto
-from .permissions import HasSubscriptionAccess
+from .permissions import HasScanWorkflowAccess
 from .serializers import ScanCreateSerializer
 from .services import analyze_scan, scan_summary, scan_to_dict
 
@@ -26,7 +26,7 @@ class HealthView(APIView):
 
 
 class ScanModesView(APIView):
-    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    permission_classes = [IsAuthenticated, HasScanWorkflowAccess]
 
     def get(self, request):
         modes = []
@@ -43,7 +43,7 @@ class ScanModesView(APIView):
 
 
 class ScanListCreateView(APIView):
-    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    permission_classes = [IsAuthenticated, HasScanWorkflowAccess]
 
     def get(self, request):
         scans = Scan.objects.filter(user=request.user).prefetch_related("photos")
@@ -57,7 +57,7 @@ class ScanListCreateView(APIView):
 
 
 class ScanDetailView(APIView):
-    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    permission_classes = [IsAuthenticated, HasScanWorkflowAccess]
 
     def get(self, request, scan_id):
         try:
@@ -68,7 +68,7 @@ class ScanDetailView(APIView):
 
 
 class ScanPhotoUploadView(APIView):
-    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    permission_classes = [IsAuthenticated, HasScanWorkflowAccess]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, scan_id):
@@ -124,7 +124,7 @@ class ScanPhotoUploadView(APIView):
 
 
 class ScanAnalyzeView(APIView):
-    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    permission_classes = [IsAuthenticated, HasScanWorkflowAccess]
 
     def post(self, request, scan_id):
         try:
@@ -145,7 +145,7 @@ class ScanAnalyzeView(APIView):
 
 
 class ScanValidateFrameView(APIView):
-    permission_classes = [IsAuthenticated, HasSubscriptionAccess]
+    permission_classes = [IsAuthenticated, HasScanWorkflowAccess]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, scan_id):

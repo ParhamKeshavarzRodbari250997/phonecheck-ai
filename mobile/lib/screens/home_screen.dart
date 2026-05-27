@@ -3,15 +3,17 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/billing_service.dart';
 import '../widgets/app_background.dart';
 import '../widgets/pickers.dart';
 import 'scan_wizard_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.api, required this.auth});
+  const HomeScreen({super.key, required this.api, required this.auth, required this.billing});
 
   final ApiClient api;
   final AuthService auth;
+  final BillingService billing;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -28,6 +30,15 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _starting = false;
   String? _error;
   bool _apiOk = false;
+  bool _subscribing = false;
+
+  bool get _canStartNewScan {
+    final sub = widget.auth.subscription;
+    if (sub == null) return true;
+    final v = sub['can_start_new_scan'];
+    if (v is bool) return v;
+    return true;
+  }
 
   @override
   void initState() {
@@ -41,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = null;
     });
     try {
+      await widget.api.getProfile();
       await widget.api.health();
       final brands = await widget.api.getBrands();
       final modes = await widget.api.getScanModes();
@@ -93,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _startScan() async {
     if (_brand == null || _model == null || !_apiOk) return;
+    if (!_canStartNewScan) return;
     setState(() => _starting = true);
     try {
       final scan = await widget.api.createScan(
@@ -106,6 +119,8 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (_) => ScanWizardScreen(api: widget.api, scan: scan),
         ),
       );
+      await widget.api.getProfile();
+      if (mounted) setState(() {});
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -114,6 +129,27 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } finally {
       if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  Future<void> _subscribeMonthly() async {
+    if (_subscribing) return;
+    if (!BillingService.supportedOnPlatform) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Subscriptions are billed through Google Play on Android.')),
+      );
+      return;
+    }
+    setState(() => _subscribing = true);
+    try {
+      await widget.billing.buyMonthlySubscription();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _subscribing = false);
     }
   }
 
@@ -157,6 +193,50 @@ class _HomeScreenState extends State<HomeScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
                                       _HeroHeader(apiOk: _apiOk),
+                                      if (_apiOk && !_canStartNewScan) ...[
+                                        const SizedBox(height: 16),
+                                        GlassCard(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Icon(Icons.workspace_premium_outlined,
+                                                      color: AppColors.cyan.withValues(alpha: 0.95)),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: Text(
+                                                      'You\'ve used your free scans.',
+                                                      style: outfit(17, FontWeight.w700),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                'Subscribe for unlimited scans until your renewal date '
+                                                '(prices shown in Play Store).',
+                                                style: dmSans(14, FontWeight.w400, color: AppColors.textSoft)
+                                                    .copyWith(height: 1.35),
+                                              ),
+                                              const SizedBox(height: 16),
+                                              FilledButton.icon(
+                                                onPressed: _subscribing ? null : _subscribeMonthly,
+                                                icon: _subscribing
+                                                    ? const SizedBox(
+                                                        height: 18,
+                                                        width: 18,
+                                                        child:
+                                                            CircularProgressIndicator(strokeWidth: 2),
+                                                      )
+                                                    : const Icon(Icons.shopping_cart_outlined),
+                                                label:
+                                                    Text(_subscribing ? 'Opening Play…' : 'Subscribe monthly'),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                       if (!_apiOk) ...[
                                         const SizedBox(height: 16),
                                         _OfflineBanner(message: _error),
@@ -217,10 +297,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: SizedBox(
                               width: contentW,
                               child: GradientButton(
-                                label: _apiOk ? 'Start scan' : 'Server offline',
+                                label: !_apiOk
+                                    ? 'Server offline'
+                                    : !_canStartNewScan
+                                        ? 'Free scans used'
+                                        : 'Start scan',
                                 icon: Icons.document_scanner_outlined,
                                 loading: _starting,
-                                onPressed: _apiOk && _model != null ? _startScan : null,
+                                onPressed: _apiOk && _model != null && _canStartNewScan
+                                    ? _startScan
+                                    : null,
                               ),
                             ),
                           ),

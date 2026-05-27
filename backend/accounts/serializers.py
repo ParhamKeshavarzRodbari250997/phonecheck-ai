@@ -32,7 +32,7 @@ class RegisterSerializer(serializers.Serializer):
         from .models import UserProfile
 
         UserProfile.objects.create(user=user)
-        Subscription.objects.create(user=user, plan=Subscription.Plan.UNLIMITED)
+        Subscription.objects.create(user=user)
         return user
 
 

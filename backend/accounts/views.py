@@ -7,6 +7,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from scans.models import Scan
+from subscriptions.services import subscription_api_dict
 
 from .serializers import EmailTokenObtainPairSerializer, RegisterSerializer, UserSerializer
 
@@ -48,18 +49,12 @@ class ProfileView(APIView):
 
     def get(self, request):
         user = request.user
-        sub = getattr(user, "subscription", None)
         profile = getattr(user, "profile", None)
         return Response(
             {
                 "user": UserSerializer(user).data,
                 "display_name": profile.display_name if profile else "",
-                "subscription": {
-                    "plan": sub.plan if sub else "unlimited",
-                    "plan_label": sub.get_plan_display() if sub else "Unlimited",
-                    "is_active": sub.is_active if sub else True,
-                    "has_access": sub.has_access if sub else True,
-                },
+                "subscription": subscription_api_dict(user),
             }
         )
 

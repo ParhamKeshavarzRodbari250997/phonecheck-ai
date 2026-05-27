@@ -16,7 +16,7 @@ class Subscription(models.Model):
     plan = models.CharField(
         max_length=32,
         choices=Plan.choices,
-        default=Plan.UNLIMITED,
+        default=Plan.FREE,
     )
     is_active = models.BooleanField(default=True)
     expires_at = models.DateTimeField(null=True, blank=True)
@@ -32,8 +32,12 @@ class Subscription(models.Model):
             return False
         if self.plan == self.Plan.UNLIMITED:
             return True
-        if self.expires_at is None:
-            return self.is_active
-        from django.utils import timezone
+        if self.plan == self.Plan.FREE:
+            return True
+        if self.plan == self.Plan.MONTHLY:
+            from django.utils import timezone
 
-        return timezone.now() < self.expires_at
+            if self.expires_at is None:
+                return self.is_active
+            return timezone.now() < self.expires_at
+        return False

@@ -2,18 +2,27 @@ import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 
-/// Default API port. Use 9000 — Windows Hyper-V often blocks 8000–8139.
+/// Production API. Set at release build:
+/// `--dart-define=API_BASE_URL=https://api.yourdomain.com`
+const productionApiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://95.179.242.147',
+);
+
+/// Default API port for local dev overrides.
 const apiPort = 9000;
 
-/// Your PC's Wi‑Fi/LAN IP — NOT 127.0.0.1 on a real phone (that points at the phone itself).
-/// Override: `flutter run --dart-define=PC_LAN_HOST=192.168.1.42`
+/// Local dev: PC Wi‑Fi/LAN IP when testing against `runserver` on your machine.
+/// `flutter run --dart-define=USE_PRODUCTION_API=false --dart-define=PC_LAN_HOST=192.168.1.42`
 const pcLanHost = String.fromEnvironment('PC_LAN_HOST', defaultValue: '192.168.113.60');
 
-const apiBaseUrlOverride = String.fromEnvironment('API_BASE_URL');
+const useProductionApi = bool.fromEnvironment('USE_PRODUCTION_API', defaultValue: true);
 
 /// Resolves where the Django API lives for this device.
 Future<String> resolveApiBaseUrl() async {
-  if (apiBaseUrlOverride.isNotEmpty) return apiBaseUrlOverride;
+  if (productionApiBaseUrl.isNotEmpty && useProductionApi) {
+    return productionApiBaseUrl;
+  }
 
   if (Platform.isAndroid) {
     final android = await DeviceInfoPlugin().androidInfo;

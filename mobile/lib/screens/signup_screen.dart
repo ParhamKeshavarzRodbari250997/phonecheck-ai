@@ -38,10 +38,9 @@ class _SignupScreenState extends State<SignupScreen> {
     setState(() => _busy = true);
     try {
       await widget.api.register(email: _email.text, password: _password.text);
+      await widget.api.getProfile();
       if (!mounted) return;
       widget.onSignedUp();
-      // Profile loads in background; do not block navigation after tokens are saved.
-      widget.api.getProfile().ignore();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -78,7 +77,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Get unlimited scans',
+                        'Your first 3 completed scans are free. Subscribe any time for unlimited monthly access.',
                         style: dmSans(15, FontWeight.w500, color: AppColors.muted),
                       ),
                       const SizedBox(height: 24),

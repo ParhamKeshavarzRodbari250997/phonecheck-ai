@@ -236,6 +236,19 @@ class ApiClient {
     }
   }
 
+  /// Validates purchase with Django (Google Play Developer API — server-side).
+  Future<void> syncGoogleSubscriptionPurchase({required String purchaseToken}) async {
+    try {
+      await _dio.post(
+        '/api/subscriptions/google/',
+        data: {'purchase_token': purchaseToken},
+      );
+      await getProfile();
+    } on DioException catch (e) {
+      throw Exception(_messageFromDio(e));
+    }
+  }
+
   Future<Map<String, dynamic>> health() async {
     final r = await _dio.get('/api/health/');
     return Map<String, dynamic>.from(r.data as Map);

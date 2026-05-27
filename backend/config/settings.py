@@ -125,3 +125,15 @@ CORS_ALLOWED_ORIGINS = [
 _ml_dir = os.environ.get("ML_MODEL_DIR", "").strip()
 ML_MODEL_DIR = _ml_dir if _ml_dir else str(PROJECT_ROOT)
 os.environ["ML_MODEL_DIR"] = ML_MODEL_DIR
+
+# Freemium: count only scans with status=complete toward the free quota.
+FREE_SCANS_LIMIT = int(os.environ.get("FREE_SCANS_LIMIT", "3"))
+
+# Google Play — used by POST /api/subscriptions/google/
+# Create a Play Console subscription (e.g. phonecheck_plus_monthly) and link a service account:
+# Play Console → Settings → Developer account → API access.
+GOOGLE_PLAY_PACKAGE_NAME = os.environ.get(
+    "GOOGLE_PLAY_PACKAGE_NAME",
+    "com.phonecheck.phonecheck_app",
+).strip()
+GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = os.environ.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", "").strip()
